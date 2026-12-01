@@ -1,3 +1,18 @@
+### v0.10.3 (2026-12-01)
+
+- Record the location only when `MIOU_TRACE=1` (and avoid useless computation)
+  (@dinosaure, #147)
+- Iter only on active tasks when we want to pick one (@dinosaure, #148)
+- Keep the node representation into the promise so that it can delete itself
+  (instead of scan children) (@dinosaure, #149)
+- Use a reverse hashtbl instead of a list to clean-up cancelled sleepers
+  (@dinosaure, #150)
+- Fix the shallowed version of `Miou.async` (and fix the real location of
+  concurrent tasks) (@dinosaure, #151)
+- Pass the `?poll` argument to all domains (@dinosaure, #153)
+- Optimize `Miou.care` (@dinosaure, #154)
+- Use the edge-triggered mode for our `epoll(7)` backend (@dinosaure, #155)
+
 ### v0.10.2 (2026-10-13)
 
 - Fix how we grow our internal table of file-descrs (@dinosaure, #143)
