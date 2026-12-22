@@ -602,7 +602,9 @@ module Domain = struct
     (* The promise given does not necessarily belong to the [domain] currently
        in use (the assertion [prm.runner <> domain.uid] exists). However, it is
        impossible for a promise belonging to [dom0] to be executed by another
-       domain ([domain.uid <> 0]). We put an [assert false] about such case. *)
+       domain ([domain.uid <> 0]). We put an [assert false] about such case. When
+       we are sure that the current domain is the promise's domain, we can
+       directly add [Domain_cancel] into the domain's queue. *)
     let runner = Domain_uid.of_int (Stdlib.Domain.self () :> int) in
     miou_assert (Domain_uid.equal domain.uid runner);
     Logs.debug (fun m ->
@@ -610,6 +612,8 @@ module Domain = struct
     match (Domain_uid.to_int prm.runner, Domain_uid.to_int runner) with
     | 0, 0 -> add_into_domain domain (Domain_cancel (prm, bt))
     | 0, _ -> miou_assert false
+    | _ when Domain_uid.equal prm.runner runner ->
+        add_into_domain domain (Domain_cancel (prm, bt))
     | _ -> add_into_pool pool (Pool_cancel (prm, bt))
 
   let release_resource domain prm (Resource { uid; value; finaliser }) =
@@ -911,6 +915,8 @@ module Domain = struct
         | 0, 0 -> add_into_domain domain (Domain_clean (parent, prm))
         | 0, _ -> add_into_dom0 pool (Dom0_clean (parent, prm))
         | _, 0 -> miou_assert false
+        | _ when Domain_uid.equal parent.runner runner ->
+            add_into_domain domain (Domain_clean (parent, prm))
         | _ -> add_into_pool pool (Pool_clean (parent, prm)))
 
   let handle_signal ~signal domain prm state =
