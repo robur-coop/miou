@@ -4,6 +4,7 @@
  */
 
 #include "conf/miou_backend.h"
+#include "miou_utils.h"
 
 #ifdef HAS_POLL
 #define _GNU_SOURCE

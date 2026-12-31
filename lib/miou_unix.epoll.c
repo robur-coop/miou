@@ -1,4 +1,5 @@
 #include "conf/miou_backend.h"
+#include "miou_utils.h"
 
 #ifdef HAS_EPOLL
 #define _GNU_SOURCE
@@ -15,17 +16,6 @@
 #include <caml/mlvalues.h>
 #include <caml/signals.h>
 #include <caml/unixsupport.h>
-
-#ifndef __unused
-#if defined(_MSC_VER) && _MSC_VER >= 1500
-#define __unused(x)                                                            \
-  __pragma(warning(push)) __pragma(warning(disable : 4189)) x __pragma(        \
-      warning(pop))
-#else
-#define __unused(x) x __attribute__((unused))
-#endif
-#endif
-#define __unit() value __unused(unit)
 
 CAMLprim value miou_epoll_create(__unit()) {
   int fd;
