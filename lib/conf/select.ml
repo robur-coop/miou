@@ -76,7 +76,7 @@ let () =
     && C.c_test c has_epoll_code
     && epoll_is_implemented c
   in
-  C.C_define.gen_header_file c ~fname:"miou_poll.h"
+  C.C_define.gen_header_file c ~fname:"miou_backend.h"
     [ ("HAS_POLL", Switch has_poll); ("HAS_EPOLL", Switch has_epoll) ];
   if has_epoll then begin
     C.Flags.write_sexp "modules.sexp" [ "miou_unix"; "miou_epoll" ];

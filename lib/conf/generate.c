@@ -1,7 +1,7 @@
 #define _GNU_SOURCE /* for linux */
 #include <poll.h>
 #include <stdio.h>
-#include "miou_poll.h"
+#include "miou_backend.h"
 
 int main(void) {
   printf("let pollin = 0x%x\n", POLLIN);

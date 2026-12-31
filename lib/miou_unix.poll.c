@@ -3,7 +3,7 @@
  * Copyright (c) 2025 Romain Calascibetta <romain.calascibetta@gmail.com>
  */
 
-#include "conf/miou_poll.h"
+#include "conf/miou_backend.h"
 
 #ifdef HAS_POLL
 #define _GNU_SOURCE

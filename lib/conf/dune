@@ -31,6 +31,6 @@
  (libraries std))
 
 (rule
- (targets modules.sexp impl.out miou_poll.h)
+ (targets modules.sexp impl.out miou_backend.h)
  (action
   (run %{exe:select.exe})))
