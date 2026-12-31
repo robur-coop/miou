@@ -1849,20 +1849,47 @@ let care : type a. a orphans -> a t option option =
   in
   go ()
 
+(* NOTE(dinosaure): [forget] is like a Garbage Collector on our [finished]
+   queue. When we use [Miou.take] (or even [Miou.get]), we extract promises
+   from our orphan but they still can populate our [finished]. So we need to
+   clean-up a bit our atomic queue:
+   1) by removing inactive head promises
+   2) by removing all inactive promises if [finished] starts to be bigger than
+      [orphans.length] (it's an heuristic)
+*)
+let forget { finished; length; _ } =
+  let is_active (node, _) = node.Miou_sequence.active in
+  let rec clean_up () =
+    match Queue.peek finished with
+    | exception Queue.Empty -> ()
+    | elt when is_active elt -> ()
+    | _ ->
+        ignore (Queue.dequeue finished);
+        clean_up ()
+  in
+  clean_up ();
+  if Queue.length finished > 2 * Atomic.get length then
+    let f elt = if is_active elt then Queue.enqueue finished elt in
+    Queue.drop ~f finished
+
 let take ({ orphans; length; _ } as v) =
   let (Pack self) = Effect.perform Self in
   acquire_orphans ~self v;
-  if Miou_sequence.is_empty orphans then None
+  if Miou_sequence.is_empty orphans then begin
+    forget v; None
+  end
   else
     let prm = Miou_sequence.(take Left) orphans in
-    Atomic.decr length; Some prm
+    Atomic.decr length; forget v; Some prm
 
 let get : type a. a orphans -> (a, exn) result option =
  fun ({ orphans; length; _ } as v) ->
   let (Pack self) = Effect.perform Self in
   acquire_orphans ~self v;
   let g = Effect.perform Random in
-  if Miou_sequence.is_empty orphans then None
+  if Miou_sequence.is_empty orphans then begin
+    forget v; None
+  end
   else begin
     (* NOTE(dinosaure): as [await_one]. *)
     let nodes = ref [] in
@@ -1899,6 +1926,7 @@ let get : type a. a orphans -> (a, exn) result option =
         let prm = prm_of node in
         Miou_sequence.remove node;
         Atomic.decr length;
+        forget v;
         clean_children ~self prm;
         result
       in
