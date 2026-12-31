@@ -1448,13 +1448,7 @@ type 'a orphans = {
 }
 
 let watch v node prm =
-  let push _ v (node, prm) =
-    (* NOTE(dinosaure): [Miou.take] has a side-effect where we
-       [Miou_sequence.remove] a node and let the user to be responsible for the
-       task extracted. In such situation, [node] is not active anymore and we
-       should not add it into our [finished] queue. *)
-    if node.Miou_sequence.active then Queue.enqueue v.finished (node, prm)
-  in
+  let push _ v (node, prm) = Queue.enqueue v.finished (node, prm) in
   let t = Trigger.create () in
   if Trigger.on_signal t v (node, prm) push then
     begin if not (Computation.try_attach prm.state t) then
@@ -1881,7 +1875,9 @@ let forget { finished; length; _ } =
 let take ({ orphans; length; _ } as v) =
   let (Pack self) = Effect.perform Self in
   acquire_orphans ~self v;
-  if Miou_sequence.is_empty orphans then None
+  if Miou_sequence.is_empty orphans then begin
+    forget v; None
+  end
   else
     let prm = Miou_sequence.(take Left) orphans in
     Atomic.decr length; forget v; Some prm
@@ -1891,7 +1887,9 @@ let get : type a. a orphans -> (a, exn) result option =
   let (Pack self) = Effect.perform Self in
   acquire_orphans ~self v;
   let g = Effect.perform Random in
-  if Miou_sequence.is_empty orphans then None
+  if Miou_sequence.is_empty orphans then begin
+    forget v; None
+  end
   else begin
     (* NOTE(dinosaure): as [await_one]. *)
     let nodes = ref [] in
