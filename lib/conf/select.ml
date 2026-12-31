@@ -44,10 +44,11 @@ let has_kqueue_code =
   {c|#include <sys/event.h>
 #include <sys/time.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 int main(void) {
-  k = kqueue();
+  int k = kqueue();
 
   if (k == -1)
     return 1;
@@ -57,15 +58,13 @@ int main(void) {
   EV_SET(&change, 1, EVFILT_TIMER, EV_ADD | EV_ENABLE, 0, 1, 0); // 1ms
 
   for (;;) {
-    nev = kevent(k, &change, 1, &event, 1, NULL);
+    int nev = kevent(k, &change, 1, &event, 1, NULL);
 
     if (nev < 0)
        exit(1);
     else if (nev > 0) {
-       if (event.flags & EV_ERROR) {   /* report any error */
-          fprintf(stderr, "EV_ERROR: %s\n", strerror(event.data));
+       if (event.flags & EV_ERROR)
           exit(1);
-       }
        break;
     }
   }
