@@ -1448,7 +1448,13 @@ type 'a orphans = {
 }
 
 let watch v node prm =
-  let push _ v (node, prm) = Queue.enqueue v.finished (node, prm) in
+  let push _ v (node, prm) =
+    (* NOTE(dinosaure): [Miou.take] has a side-effect where we
+       [Miou_sequence.remove] a node and let the user to be responsible for the
+       task extracted. In such situation, [node] is not active anymore and we
+       should not add it into our [finished] queue. *)
+    if node.Miou_sequence.active then Queue.enqueue v.finished (node, prm)
+  in
   let t = Trigger.create () in
   if Trigger.on_signal t v (node, prm) push then
     begin if not (Computation.try_attach prm.state t) then
@@ -1849,13 +1855,36 @@ let care : type a. a orphans -> a t option option =
   in
   go ()
 
+(* NOTE(dinosaure): [forget] is like a Garbage Collector on our [finished]
+   queue. When we use [Miou.take] (or even [Miou.get]), we extract promises
+   from our orphan but they still can populate our [finished]. So we need to
+   clean-up a bit our atomic queue:
+   1) by removing inactive head promises
+   2) by removing all inactive promises if [finished] starts to be bigger than
+      [orphans.length] (it's an heuristic)
+*)
+let forget { finished; length; _ } =
+  let is_active (node, _) = node.Miou_sequence.active in
+  let rec clean_up () =
+    match Queue.peek finished with
+    | exception Queue.Empty -> ()
+    | elt when is_active elt -> ()
+    | _ ->
+        ignore (Queue.dequeue finished);
+        clean_up ()
+  in
+  clean_up ();
+  if Queue.length finished > 2 * Atomic.get length then
+    let f elt = if is_active elt then Queue.enqueue finished elt in
+    Queue.drop ~f finished
+
 let take ({ orphans; length; _ } as v) =
   let (Pack self) = Effect.perform Self in
   acquire_orphans ~self v;
   if Miou_sequence.is_empty orphans then None
   else
     let prm = Miou_sequence.(take Left) orphans in
-    Atomic.decr length; Some prm
+    Atomic.decr length; forget v; Some prm
 
 let get : type a. a orphans -> (a, exn) result option =
  fun ({ orphans; length; _ } as v) ->
@@ -1899,6 +1928,7 @@ let get : type a. a orphans -> (a, exn) result option =
         let prm = prm_of node in
         Miou_sequence.remove node;
         Atomic.decr length;
+        forget v;
         clean_children ~self prm;
         result
       in
