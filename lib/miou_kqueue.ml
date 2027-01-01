@@ -31,8 +31,6 @@ let from_events { max; _ } =
   Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent)
 
 let wait t events timeout =
-  if Bigarray.Array1.dim out <> Bigarray.Array1.dim events.buf
-  then invalid_arg "Miou_kqueue.wait";
   let timeout = match timeout with
     | Infinite -> Int64.minus_one
     | No_wait -> 0L
