@@ -39,7 +39,7 @@ let invalid_fd : Unix.file_descr = Obj.magic (-1)
 let create () = C.create ()
 let close t = if t <> invalid_fd then Unix.close t
 
-type events = { mutable buf : bigstring; mutable out : bigstring; mutable length : int; max : int }
+type events = { mutable buf : bigstring; mutable out : bigstring; mutable length : int; mutable max : int }
 type filter = Read | Write
 
 let alloc len = Bigarray.(Array1.create char c_layout) (len * _sizeof_kevent)
@@ -55,7 +55,7 @@ let grow events =
 
 let events max =
   let buf = alloc max
-  and out = alloc mac in
+  and out = alloc max in
   { buf; out; length= 0; max }
 
 let add ?(oneshot= true) events fd filter =
