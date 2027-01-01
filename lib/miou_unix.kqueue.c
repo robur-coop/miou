@@ -4,6 +4,8 @@
 #ifdef HAS_KQUEUE
 
 #include <sys/event.h>
+#include <unistd.h>
+#include <fcntl.h>
 #include <errno.h>
 
 #include <caml/alloc.h>
@@ -27,11 +29,11 @@ CAMLprim value miou_kqueue_create(__unit()) {
     caml_uerror("kqueue", Nothing);
 
 #ifndef KQUEUE_CLOEXEC
-  if (fcntl(k, F_SETFD, FD_CLOEXEC) == -1) {
+  if (fcntl(fd, F_SETFD, FD_CLOEXEC) == -1) {
     int err = errno;
     close(fd);
     errno = err;
-    uerror("fcntl", Nothing);
+    caml_uerror("fcntl", Nothing);
   }
 #endif
 
