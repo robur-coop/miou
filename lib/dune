@@ -73,7 +73,11 @@
 
 (rule
  (targets miou_unix.ml)
- (deps miou_unix.poll.ml miou_unix.select.ml miou_unix.epoll.ml)
+ (deps
+   miou_unix.poll.ml
+   miou_unix.select.ml
+   miou_unix.epoll.ml
+   miou_unix.kqueue.ml)
  (action
   (copy miou_unix.%{read-strings:conf/impl.out}.ml %{targets})))
 
