@@ -65,7 +65,8 @@
    "-Wshadow"
    "-Wpointer-arith"
    "-Wcast-qual"
-   "-Wsign-compare")
+   "-Wsign-compare"
+   "-fPIC")
   (names miou_unix))
  (modules
   (:include conf/modules.sexp))
