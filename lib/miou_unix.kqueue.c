@@ -38,6 +38,10 @@ CAMLprim value miou_kqueue_create(__unit()) {
   return Val_int(fd);
 }
 
+CAMLprim value miou_sizeof_kevent(__unit()) {
+  return Val_long(sizeof(struct kevent));
+}
+
 CAMLprim value miou_kqueue_wait(value vkqueue, value vchanges,
 		                value vchanges_size, value vevents,
 				value vevents_size, value vtimeoutns) {

@@ -2,6 +2,7 @@ type bigstring = (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.
 
 module C = struct
   external create : unit -> Unix.file_descr = "miou_kqueue_create"
+  external sizeof_kevent : unit -> int = "miou_sizeof_kevent"
 
   external wait :
        Unix.file_descr
@@ -12,7 +13,7 @@ module C = struct
 end
 
 let () = assert (Obj.is_int (Obj.repr Unix.stdout))
-let _sizeof_kevent = 8 + 2 + 2 + 4 + 8 + 8 (* TODO(dinosaure): get it from C side. *)
+let _sizeof_kevent = C.sizeof_kevent ()
 let invalid_fd : Unix.file_descr = Obj.magic (-1)
 let create () = C.create ()
 let close t = if t <> invalid_fd then Unix.close t
