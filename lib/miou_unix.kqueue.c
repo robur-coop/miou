@@ -98,7 +98,7 @@ CAMLprim value miou_kqueue_wait_bytecode(value *argv, int argn) {
 #define NOTE_FILE_POLL 0
 #endif
 
-#define Kevent_val(vbuf, idx) \
+#define Kevent_val(vbuf, vidx) \
 	(((struct kevent *)Caml_ba_data_val(vbuf)) + Long_val(vidx))
 
 CAMLprim value miou_kqueue_set(value vbuf, value vidx, value vfd, value vwrite,
