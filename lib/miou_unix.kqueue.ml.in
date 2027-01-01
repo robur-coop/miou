@@ -43,7 +43,31 @@ type domain = {
   ; sleepers: Heapq.t
   ; rsleepers: (Miou.uid, elt) Hashtbl.t
   ; revert: (Miou.uid, Unix.file_descr) Hashtbl.t
+  ; mutable kqueue: Kqueue.t
+  ; events: Kqueue.events
 }
+
+let domain =
+  let rec split_from_parent v =
+    File_descrs.clear v.readers;
+    File_descrs.clear v.writers;
+    drop_heapq v.sleepers;
+    Hashtbl.clear v.rsleepers;
+    Hashtbl.clear v.revert;
+    make ()
+  and make () =
+    {
+      readers= File_descrs.create 0x100
+    ; writers= File_descrs.create 0x100
+    ; sleepers= Heapq.create ()
+    ; rsleepers= Hashtbl.create 0x100
+    ; revert= Hashtbl.create 0x100
+    ; kqueue= Kqueue.invalid_fd
+    ; events= Kqueue.events 256
+    }
+  in
+  let key = Stdlib.Domain.DLS.new_key ~split_from_parent make in
+  fun () -> Stdlib.Domain.DLS.get key
 
 let clean domain uids =
   let clean uid' (fd : Unix.file_descr) tbl =
@@ -74,6 +98,25 @@ let clean domain uids =
 let append tbl fd syscall =
   File_descrs.set tbl fd (syscall :: File_descrs.get tbl fd)
 
+let wait tbl filter ~name fd =
+  let syscall = Miou.syscall ~name () in
+  let domain = domain () in
+  let fn () =
+    Hashtbl.replace domain.revert (Miou.uid syscall) fd;
+    append (tbl domain) fd syscall;
+    Kqueue.add domain.events fd filter
+  in
+  Miou.suspend ~fn syscall
+
+let readers domain = domain.readers
+let writers domain = domain.writers
+let blocking_read ?(name = "read") fd = wait readers Kqueue.Read ~name fd
+let blocking_write ?(name = "write") fd = wait writers Kqueue.Write ~name fd
+let retry_read = blocking_read
+let retry_write = blocking_write
+let close_fd = Unix.close
+let close { fd; _ } = close_fd fd
+
 let intr fd =
   let buf = Bytes.create 0x100 in
   match Unix.read fd buf 0 (Bytes.length buf) with
@@ -91,7 +134,30 @@ let wakeup domain tbl fd =
       File_descrs.set tbl fd [];
       List.rev_map (transmit_and_clean domain) syscalls
 
-(* select *)
+let select _uid ic ~block cancelled_syscalls =
+  let domain = domain () in
+  clean domain cancelled_syscalls;
+  let timeout =
+    match (sleeper domain.sleepers, block) with
+    | None, true -> Kqueue.Infinite
+    | (None | Some _), false -> Kqueue.No_wait
+    | Some value, true ->
+      let value = value -. Unix.gettimeofday () in
+      let value = Float.max value 0.0 *. 1e9 in
+      Kqueue.Nanoseconds (Int64.of_float value)
+  in
+  (* NOTE(dinosaure): [EINTR] is already handled by our stub. *)
+  let nready = Kqueue.wait domain.kqueue domain.events timeout in
+  let acc = ref (collect domain.sleepers domain.rsleepers []) in
+  let fn fd filter =
+    if fd == ic then intr ic
+    else
+      let tbl = match filter with
+        | Kqueue.Read -> domain.readers
+        | Kqueue.Write -> domain.writers in
+      acc := List.rev_append (wakeup domain tbl fd) !acc in
+  Kqueue.iter domain.events nready fn;
+  !acc
 
 let signal = Bytes.make 1 '\000'
 
@@ -100,6 +166,24 @@ let interrupt oc () =
   | n -> assert (n = 1)
   | exception Unix.(Unix_error (EAGAIN, _, _)) -> ()
   | exception Unix.(Unix_error (EBADF, _, _)) -> ()
+
+let events uid =
+  let domain = domain () in
+  domain.kqueue <- Kqueue.create ();
+  let ic, oc = Unix.pipe ~cloexec:true () in
+  Unix.set_nonblock ic;
+  Unix.set_nonblock oc;
+  Kqueue.clear domain.events;
+  Kqueue.add ~oneshot:false domain.events ic Kqueue.Read;
+  let select = select uid ic in
+  let finaliser () =
+    Unix.close ic;
+    Unix.close oc;
+    Kqueue.close domain.kqueue;
+    domain.kqueue <- Kqueue.invalid_fd;
+    Kqueue.clear domain.events
+  in
+  { Miou.interrupt= interrupt oc; select; finaliser }
 
 let run ?quanta ?poll ?g ?domains ?handler fn =
   Miou.run ?quanta ?poll ~events ?g ?domains ?handler fn
