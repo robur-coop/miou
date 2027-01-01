@@ -18,22 +18,25 @@ let invalid_fd : Unix.file_descr = Obj.magic (-1)
 let create () = C.create ()
 let close t = if t <> invalid_fd then Unix.close t
 
-type events = { buf : bigstring; mutable length : int; max : int }
+type events = { mutable buf : bigstring; mutable out : bigstring; mutable length : int; max : int }
 
 let events max =
   let buf = Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent) in
-  { buf; length= 0; max }
+  let out = Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent) in
+  { buf; out; length= 0; max }
 
 type kqueue_timeout = Infinite | No_wait | Nanoseconds of int64
 
 let from_events { max; _ } =
   Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent)
 
-let wait t events ?(out= from_events events) timeout =
+let wait t events timeout =
   if Bigarray.Array1.dim out <> Bigarray.Array1.dim events.buf
   then invalid_arg "Miou_kqueue.wait";
   let timeout = match timeout with
     | Infinite -> Int64.minus_one
     | No_wait -> 0L
     | Nanoseconds ns -> if Int64.compare ns 0L < 0 then 0L else ns in
-  C.wait t events.buf events.length out events.max timeout
+  let length = events.length in
+  events.length <- 0;
+  C.wait t events.buf length events.out events.max timeout
