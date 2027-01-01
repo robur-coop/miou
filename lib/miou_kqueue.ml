@@ -39,6 +39,7 @@ let invalid_fd : Unix.file_descr = Obj.magic (-1)
 let create () = C.create ()
 let close t = if t <> invalid_fd then Unix.close t
 
+type t = Unix.file_descr
 type events = { mutable buf : bigstring; mutable out : bigstring; mutable length : int; mutable max : int }
 type filter = Read | Write
 
