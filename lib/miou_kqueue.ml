@@ -40,16 +40,32 @@ let create () = C.create ()
 let close t = if t <> invalid_fd then Unix.close t
 
 type events = { mutable buf : bigstring; mutable out : bigstring; mutable length : int; max : int }
+type filter = Read | Write
+
+let alloc len = Bigarray.(Array1.create char c_layout) (len * _sizeof_kevent)
+
+let grow events =
+  let max = events.max * 2 in
+  let buf = alloc max in
+  let len = Bigarray.Array1.dim events.buf in
+  Bigarray.Array1.(blit events.buf (sub buf 0 len));
+  events.buf <- buf;
+  events.out <- alloc max;
+  events.max <- max
 
 let events max =
-  let buf = Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent) in
-  let out = Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent) in
+  let buf = alloc max
+  and out = alloc mac in
   { buf; out; length= 0; max }
 
-type kqueue_timeout = Infinite | No_wait | Nanoseconds of int64
+let add ?(oneshot= true) events fd filter =
+  if events.length = events.max then grow events;
+  C.set events.buf events.length fd (filter = Write) oneshot;
+  events.length <- events.length + 1
 
-let from_events { max; _ } =
-  Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent)
+let clear events = events.length <- 0
+
+type kqueue_timeout = Infinite | No_wait | Nanoseconds of int64
 
 let wait t events timeout =
   let timeout = match timeout with
@@ -59,3 +75,11 @@ let wait t events timeout =
   let length = events.length in
   events.length <- 0;
   C.wait t events.buf length events.out events.max timeout
+
+let iter events n fn =
+  for i = 0 to n - 1 do
+    let filter =
+      if C.is_write events.out i
+      then Write else Read in
+    fn (C.file_descr events.out i) filter
+  done
