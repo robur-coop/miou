@@ -123,6 +123,10 @@ let () =
     C.Flags.write_sexp "modules.sexp" [ "miou_unix"; "miou_epoll" ];
     C.Flags.write_lines "impl.out" [ "epoll" ]
   end
+  else if has_kqueue then begin
+    C.Flags.write_sexp "modules.sexp" [ "miou_unix"; "miou_kqueue" ];
+    C.Flags.write_lines "impl.out" [ "kqueue" ]
+  end
   else if has_poll then begin
     C.Flags.write_sexp "modules.sexp"
       [ "miou_unix"; "miou_poll"; "miou_poll_config" ];

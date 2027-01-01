@@ -1,0 +1,38 @@
+type bigstring = (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
+
+module C = struct
+  external create : unit -> Unix.file_descr = "miou_kqueue_create"
+
+  external wait :
+       Unix.file_descr
+    -> bigstring -> int
+    -> bigstring -> int
+    -> int64
+    -> int = "miou_kqueue_wait_bytecode" "miou_kqueue_wait"
+end
+
+let () = assert (Obj.is_int (Obj.repr Unix.stdout))
+let _sizeof_kevent = 8 + 2 + 2 + 4 + 8 + 8 (* TODO(dinosaure): get it from C side. *)
+let invalid_fd : Unix.file_descr = Obj.magic (-1)
+let create () = C.create ()
+let close t = if t <> invalid_fd then Unix.close t
+
+type events = { buf : bigstring; mutable length : int; max : int }
+
+let events max =
+  let buf = Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent) in
+  { buf; length= 0; max }
+
+type kqueue_timeout = Infinite | No_wait | Nanoseconds of int64
+
+let from_events { max; _ } =
+  Bigarray.(Array1.create char c_layout) (max * _sizeof_kevent)
+
+let wait t events ?(out= from_events events) timeout =
+  if Bigarray.Array1.dim out <> Bigarray.Array1.dim events.buf
+  then invalid_arg "Miou_kqueue.wait";
+  let timeout = match timeout with
+    | Infinite -> Int64.minus_one
+    | No_wait -> 0L
+    | Nanoseconds ns -> if Int64.compare ns 0L < 0 then 0L else ns in
+  C.wait t events.buf events.length out events.max timeout

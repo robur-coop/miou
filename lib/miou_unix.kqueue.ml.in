@@ -1,0 +1,8 @@
+module Bitv = Miou_bitv
+module Kqueue = Miou_kqueue
+
+type kind = STREAM | DGRAM
+type file_descr = { fd: Unix.file_descr; kind: kind option; non_blocking: bool }
+
+type bigstring =
+  (char, Bigarray.int8_unsigned_elt, Bigarray.c_layout) Bigarray.Array1.t
