@@ -17,19 +17,19 @@ module C = struct
     -> Unix.file_descr
     -> bool
     -> bool
-    -> unit
+    -> unit = "miou_kqueue_set"
   [@@noalloc]
 
   external file_descr :
        bigstring
     -> int
-    -> Unix.file_descr
+    -> Unix.file_descr = "miou_kqueue_fd"
   [@@noalloc]
 
   external is_write :
        bigstring
     -> int
-    -> bool
+    -> bool = "miou_kqueue_is_write"
   [@@noalloc]
 end
 
