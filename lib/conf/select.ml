@@ -40,7 +40,40 @@ int main(void) {
 }
 |c}
 
-let epoll_is_implemented c =
+let has_kqueue_code =
+  {c|#include <sys/event.h>
+#include <sys/time.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+
+int main(void) {
+  int k = kqueue();
+
+  if (k == -1)
+    return 1;
+
+  struct kevent change;
+  struct kevent event;
+  EV_SET(&change, 1, EVFILT_TIMER, EV_ADD | EV_ENABLE, 0, 1, 0); // 1ms
+
+  for (;;) {
+    int nev = kevent(k, &change, 1, &event, 1, NULL);
+
+    if (nev < 0)
+       exit(1);
+    else if (nev > 0) {
+       if (event.flags & EV_ERROR)
+          exit(1);
+       break;
+    }
+  }
+
+  return 0;
+}
+|c}
+
+let is_implemented c code =
   let split str = String.split_on_char ' ' str |> List.filter (( <> ) "") in
   let var name = Option.fold ~none:[] ~some:split (C.ocaml_config_var c name) in
   match var "c_compiler" with
@@ -52,7 +85,7 @@ let epoll_is_implemented c =
       let finally () = List.iter fn [ src; exe ] in
       Fun.protect ~finally @@ fun () ->
       let oc = open_out_bin src in
-      output_string oc has_epoll_code;
+      output_string oc code;
       close_out oc;
       let args =
         cc_args
@@ -74,13 +107,25 @@ let () =
   let has_epoll =
     (not (C.ocaml_config_var_exn c "system" = "win32"))
     && C.c_test c has_epoll_code
-    && epoll_is_implemented c
+    && is_implemented c has_epoll_code
   in
-  C.C_define.gen_header_file c ~fname:"miou_poll.h"
-    [ ("HAS_POLL", Switch has_poll); ("HAS_EPOLL", Switch has_epoll) ];
+  let has_kqueue =
+    (not (C.ocaml_config_var_exn c "system" = "win32"))
+    && C.c_test c has_kqueue_code
+    && is_implemented c has_kqueue_code
+  in
+  C.C_define.gen_header_file c ~fname:"miou_backend.h"
+    [
+      ("HAS_POLL", Switch has_poll); ("HAS_EPOLL", Switch has_epoll)
+    ; ("HAS_KQUEUE", Switch has_kqueue)
+    ];
   if has_epoll then begin
     C.Flags.write_sexp "modules.sexp" [ "miou_unix"; "miou_epoll" ];
     C.Flags.write_lines "impl.out" [ "epoll" ]
+  end
+  else if has_kqueue then begin
+    C.Flags.write_sexp "modules.sexp" [ "miou_unix"; "miou_kqueue" ];
+    C.Flags.write_lines "impl.out" [ "kqueue" ]
   end
   else if has_poll then begin
     C.Flags.write_sexp "modules.sexp"
