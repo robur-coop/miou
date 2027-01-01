@@ -10,6 +10,27 @@ module C = struct
     -> bigstring -> int
     -> int64
     -> int = "miou_kqueue_wait_bytecode" "miou_kqueue_wait"
+
+  external set :
+       bigstring
+    -> int
+    -> Unix.file_descr
+    -> bool
+    -> bool
+    -> unit
+  [@@noalloc]
+
+  external file_descr :
+       bigstring
+    -> int
+    -> Unix.file_descr
+  [@@noalloc]
+
+  external is_write :
+       bigstring
+    -> int
+    -> bool
+  [@@noalloc]
 end
 
 let () = assert (Obj.is_int (Obj.repr Unix.stdout))

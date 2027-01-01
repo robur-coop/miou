@@ -94,4 +94,37 @@ CAMLprim value miou_kqueue_wait_bytecode(value *argv, int argn) {
 		          argv[5]);
 }
 
+#ifndef NOTE_FILE_POLL
+#define NOTE_FILE_POLL 0
+#endif
+
+#define Kevent_val(vbuf, idx) \
+	(((struct kevent *)Caml_ba_data_val(vbuf)) + Long_val(vidx))
+
+CAMLprim value miou_kqueue_set(value vbuf, value vidx, value vfd, value vwrite,
+		               value voneshot) {
+  EV_SET(Kevent_val(vbuf, vidx), Int_val(vfd),
+         Bool_val(vwrite) ? EVFILT_WRITE : EVFILT_READ,
+	 EV_ADD | (Bool_val(voneshot) ? EV_ONESHOT : 0),
+	 Bool_val(vwrite) ? 0 : NOTE_FILE_POLL, 0, 0);
+  /* NOTE(dinosaure): about [NOTE_FILE_POLL], see [man EV_SET],
+   * [EVFILT_READ] ([vwrite = false]) and [Vnode]:
+   *
+   * This behavior is different from poll(2), where
+   * read events are triggered for regular files
+   * unconditionally.  This event can be triggered
+   * unconditionally by setting the NOTE_FILE_POLL
+   * flag in fflags.
+   */
+  return Val_unit;
+}
+
+CAMLprim value miou_kqueue_fd(value vbuf, value vidx) {
+  return Val_int((int)Kevent_val(vbuf, vidx)->ident);
+}
+
+CAMLprim value miou_kqueue_is_write(value vbuf, value vidx) {
+  return Val_bool(Kevent_val(vbuf, vidx)->filter == EVFILT_WRITE);
+}
+
 #endif /* HAS_KQUEUE */
